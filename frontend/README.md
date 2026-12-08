@@ -1,5 +1,13 @@
 # React + TypeScript + Vite
 
+## Deployment: SPA fallback
+
+The workflow step is part of the URL (`/`, `/transcription/:jobId`,
+`/structuring/:jobId`) so a page reload restores the user's progress.
+`vite dev` and `vite preview` already serve `index.html` for these paths;
+any production host (Nginx, Netlify, S3, ...) must do the same, e.g. Nginx
+`try_files $uri /index.html;`, or reloads on those URLs will 404.
+
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
 Currently, two official plugins are available:
