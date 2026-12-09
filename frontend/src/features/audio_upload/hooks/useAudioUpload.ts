@@ -1,6 +1,8 @@
 import { useCallback, useState } from "react";
-import { uploadAudio } from "../services/jobs";
-import type { AudioSourceType, JobResponse } from "../services/jobs";
+
+import { uploadAudio } from "../../../services/jobs";
+import type { AudioSourceType, JobResponse } from "../../../types/job";
+import { getErrorMessage } from "../../../utils/errors";
 
 interface UseAudioUploadOptions {
   isBackendOnline: boolean | null;
@@ -17,25 +19,21 @@ export function useAudioUpload({
   const [error, setError] = useState<string | null>(null);
   const [job, setJob] = useState<JobResponse | null>(null);
 
+  const fail = useCallback(
+    (message: string) => {
+      setError(message);
+      onError?.(message);
+      return null;
+    },
+    [onError]
+  );
+
   const upload = useCallback(
     async (file: File, sourceType: AudioSourceType) => {
-      if (!file) {
-        const message = "Please select or record an audio file first.";
-
-        setError(message);
-        onError?.(message);
-
-        return null;
-      }
-
       if (isBackendOnline !== true) {
-        const message =
-          "The backend server is unavailable. Please check that the backend is running.";
-
-        setError(message);
-        onError?.(message);
-
-        return null;
+        return fail(
+          "The backend server is unavailable. Please check that the backend is running."
+        );
       }
 
       try {
@@ -49,20 +47,12 @@ export function useAudioUpload({
 
         return uploadedJob;
       } catch (uploadError) {
-        const message =
-          uploadError instanceof Error
-            ? uploadError.message
-            : "Failed to upload audio.";
-
-        setError(message);
-        onError?.(message);
-
-        return null;
+        return fail(getErrorMessage(uploadError, "Failed to upload audio."));
       } finally {
         setIsUploading(false);
       }
     },
-    [isBackendOnline, onSuccess, onError]
+    [isBackendOnline, onSuccess, fail]
   );
 
   const reset = useCallback(() => {
