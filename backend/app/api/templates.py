@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
+from app.core.security import get_current_user
+from app.models.user import User
 
 from templates.registry import list_templates, get_template
 
@@ -9,6 +11,7 @@ router = APIRouter(prefix="/api/templates", tags=["Templates"])
 def list_templates_endpoint(
     language: str | None = Query(default=None),
     subject: str | None = Query(default=None),
+    current_user: User = Depends(get_current_user),
 ):
     templates = list_templates(language=language, subject=subject)
     return [
@@ -30,7 +33,7 @@ def list_templates_endpoint(
 
 
 @router.get("/{template_id}")
-def get_template_endpoint(template_id: str):
+def get_template_endpoint(template_id: str, current_user: User = Depends(get_current_user)):
     template = get_template(template_id)
     if template is None:
         from fastapi import HTTPException, status
