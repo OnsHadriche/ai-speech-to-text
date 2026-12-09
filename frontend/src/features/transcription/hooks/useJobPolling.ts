@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
-import { getJob } from "../services/jobs";
-import type { JobResponse } from "../services/jobs";
+
+import { getJob } from "../../../services/jobs";
+import type { JobResponse } from "../../../types/job";
+import { isJobFinished } from "../../../constants/jobStatus";
+import { getErrorMessage } from "../../../utils/errors";
 
 interface UseJobPollingOptions {
   jobId: string | null;
@@ -8,6 +11,7 @@ interface UseJobPollingOptions {
   interval?: number;
 }
 
+/** Polls a job until it reaches a finished status. */
 export default function useJobPolling({
   jobId,
   enabled = true,
@@ -25,35 +29,24 @@ export default function useJobPolling({
     let isActive = true;
     let timeoutId: ReturnType<typeof setTimeout>;
 
-    async function poll() {
+    async function poll(id: string) {
       try {
-        const currentJob = await getJob(jobId!);
+        const currentJob = await getJob(id);
 
         if (!isActive) return;
 
         setJob(currentJob);
 
-        const isFinished = [
-          "transcribed",
-          "transcription_failed",
-          "failed_permanently",
-        ].includes(currentJob.status);
-
-        if (isFinished) {
+        if (isJobFinished(currentJob.status)) {
           setIsPolling(false);
           return;
         }
 
-        timeoutId = setTimeout(poll, interval);
+        timeoutId = setTimeout(() => poll(id), interval);
       } catch (err) {
         if (!isActive) return;
 
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Unable to retrieve job status.",
-        );
-
+        setError(getErrorMessage(err, "Unable to retrieve job status."));
         setIsPolling(false);
       }
     }
@@ -63,7 +56,7 @@ export default function useJobPolling({
 
       setIsPolling(true);
       setError(null);
-      return poll();
+      return poll(jobId);
     });
 
     return () => {
