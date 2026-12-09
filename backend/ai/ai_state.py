@@ -14,6 +14,11 @@ class EducationalAgentState(TypedDict, total=False):
     document_id: str
     job_id: str
 
+    # Analysis context
+    language: str
+    subject: str
+    template_id: str
+
     # Original transcription
     transcript_text: str
 

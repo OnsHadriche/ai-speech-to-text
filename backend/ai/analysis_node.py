@@ -18,8 +18,13 @@ def analyze_document_node(
     if not transcript or not transcript.strip():
         raise ValueError("The agent state does not contain a valid transcript.")
 
-    # Call Groq analysis service
-    analysis = analyze_educational_transcript(transcript)
+    # Call Groq analysis service with dynamic prompt context
+    analysis = analyze_educational_transcript(
+        transcript,
+        language=state.get("language"),
+        subject=state.get("subject"),
+        template_id=state.get("template_id"),
+    )
 
     # Extract document metadata
     document_metadata = {

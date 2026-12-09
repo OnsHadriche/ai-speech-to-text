@@ -5,7 +5,7 @@ from groq import Groq
 
 from app.schemas.ai_analysis import DocumentAnalysisResponse
 from ai.groq_client import get_groq_client, get_groq_model
-from ai.prompts import ARABIC_EDUCATIONAL_ANALYSIS_PROMPT
+from ai.prompts import build_analysis_prompt
 
 
 STRUCTURAL_SEGMENT_TYPES = {
@@ -117,16 +117,24 @@ def validate_analysis(
 
 def analyze_educational_transcript(
     transcript: str,
+    language: str | None = None,
+    subject: str | None = None,
+    template_id: str | None = None,
 ) -> DocumentAnalysisResponse:
     """
-    Analyze an Arabic educational transcript using Groq.
+    Analyze an educational transcript using Groq.
 
-    Returns validated educational metadata and segments.
+    The prompt is constructed dynamically based on language, subject and
+    template. Returns validated educational metadata and segments.
     Does not save anything to the database.
     """
 
     if not isinstance(transcript, str) or not transcript.strip():
         raise ValueError("Transcript cannot be empty.")
+
+    prompt = build_analysis_prompt(
+        language=language, subject=subject, template_id=template_id
+    )
 
     client: Groq = get_groq_client()
     model = get_groq_model()
@@ -136,7 +144,7 @@ def analyze_educational_transcript(
         messages=[
             {
                 "role": "system",
-                "content": ARABIC_EDUCATIONAL_ANALYSIS_PROMPT,
+                "content": prompt,
             },
             {
                 "role": "user",

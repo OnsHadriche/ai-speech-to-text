@@ -1,8 +1,25 @@
+"""Configurable educational document analysis prompts.
 
-ARABIC_EDUCATIONAL_ANALYSIS_PROMPT = """
-You are an expert in Arabic educational document analysis and document structuring.
+The base analysis prompt stays generic (text preservation, segmentation,
+hierarchy, classification, metadata, human review, validation). Template,
+language and subject specific guidance is appended dynamically by
+``build_analysis_prompt`` so templates can be edited without touching code.
+"""
 
-Your task is to analyze an Arabic transcription and organize it into
+from __future__ import annotations
+
+from templates.registry import get_template
+
+LANGUAGE_NAMES = {
+    "ar": "Arabic",
+    "fr": "French",
+    "en": "English",
+}
+
+BASE_EDUCATIONAL_ANALYSIS_PROMPT = """
+You are an expert in educational document analysis and document structuring.
+
+Your task is to analyze a transcription and organize it into
 meaningful educational segments with a hierarchical structure.
 
 The transcription may contain:
@@ -25,7 +42,6 @@ the transcription exactly as it was provided.
 1. LANGUAGE
 ==================================================
 
-- The document is primarily in Arabic.
 - Preserve the original language of the transcription.
 - Do not translate any text.
 - Do not change the language of the document.
@@ -243,3 +259,75 @@ Before returning the response, verify:
 
 Return only the structured response requested by the API.
 """
+
+
+def build_analysis_prompt(
+    language: str | None = None,
+    subject: str | None = None,
+    template_id: str | None = None,
+) -> str:
+    """Build a dynamic analysis prompt from base + context + template instructions."""
+    language = (language or "ar").lower()
+    language_name = LANGUAGE_NAMES.get(language, language)
+
+    parts: list[str] = [BASE_EDUCATIONAL_ANALYSIS_PROMPT]
+
+    # Language context
+    parts.append(
+        "\n==================================================\n"
+        "DOCUMENT LANGUAGE CONTEXT\n"
+        "==================================================\n"
+        f"- The document is primarily in {language_name}.\n"
+        f"- Language code: {language}.\n"
+        "- Preserve the original language of the transcription.\n"
+        "- Do not translate any text.\n"
+    )
+
+    # Subject context
+    if subject:
+        parts.append(
+            "\n==================================================\n"
+            "SUBJECT CONTEXT\n"
+            "==================================================\n"
+            f"- Subject: {subject}.\n"
+            "- Use subject-appropriate terminology and segment types.\n"
+        )
+
+    # Template context
+    template = get_template(template_id) if template_id else None
+    if template is not None:
+        parts.append(
+            "\n==================================================\n"
+            "TEMPLATE CONTEXT\n"
+            "==================================================\n"
+            f"- Template: {template.name} ({template.id}).\n"
+            f"- Description: {template.description}.\n"
+            f"- Direction: {template.direction}.\n"
+        )
+        if template.structure:
+            parts.append(
+                "- Expected structure (in order):\n"
+                + "".join(f"  * {s}\n" for s in template.structure)
+            )
+        if template.segment_types:
+            parts.append(
+                "- Preferred segment types for this template:\n"
+                + ", ".join(template.segment_types)
+                + ".\n"
+            )
+        if template.ai_instructions:
+            parts.append(
+                "\n==================================================\n"
+                "TEMPLATE-SPECIFIC INSTRUCTIONS\n"
+                "==================================================\n"
+                f"{template.ai_instructions}\n"
+            )
+
+    return "".join(parts)
+
+
+# Backwards-compatible alias used by older callers/tests.
+ARABIC_EDUCATIONAL_ANALYSIS_PROMPT = build_analysis_prompt(
+    language="ar", subject=None, template_id=None
+)
+""" Backwards-compatible constant; prefer build_analysis_prompt. """

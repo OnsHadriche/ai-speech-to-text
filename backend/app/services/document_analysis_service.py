@@ -72,8 +72,13 @@ def analyze_document(
     db.commit()
 
     try:
-        # 5. Analyze transcription using Groq
-        analysis = analyze_educational_transcript(transcript)
+        # 5. Analyze transcription using Groq (dynamic prompt by language/subject/template)
+        analysis = analyze_educational_transcript(
+            transcript,
+            language=document.language,
+            subject=document.subject,
+            template_id=document.document_type,
+        )
 
         # 6. Save document metadata
         document.title = analysis.document_title
