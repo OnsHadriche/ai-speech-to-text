@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.jobs import router as jobs_router
 from app.api.documents import router as documents_router
+from app.api.templates import router as templates_router
 from sqlalchemy import text
 
 from app.database import engine
