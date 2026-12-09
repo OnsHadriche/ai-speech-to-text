@@ -153,19 +153,84 @@ SEGMENT_FORMATTING_RULES: dict[str, SegmentFormatting] = {
 }
 
 
+from templates.registry import get_template
+
+
+def _is_rtl(language: str | None, template) -> bool:
+    if template is not None:
+        return template.direction == "rtl"
+    return (language or "ar").lower() == "ar"
+
+
 def get_formatting_for_segment(
     segment_type: str | None,
+    template_id: str | None = None,
+    language: str | None = None,
 ) -> SegmentFormatting:
     """
-    Return formatting rules for a confirmed segment type.
-
-    Unknown or missing types fall back to 'other'.
+    Return formatting rules for a confirmed segment type, optionally
+    overridden by the selected template's formatting config.
     """
-
-    if not segment_type:
-        return SEGMENT_FORMATTING_RULES["other"]
-
-    return SEGMENT_FORMATTING_RULES.get(
-        segment_type,
+    base = SEGMENT_FORMATTING_RULES.get(
+        segment_type or "other",
         SEGMENT_FORMATTING_RULES["other"],
     )
+
+    template = get_template(template_id) if template_id else None
+    rtl = _is_rtl(language, template)
+
+    alignment = base.alignment
+    if not rtl and alignment == "right":
+        alignment = "left"
+
+    fmt = SegmentFormatting(
+        font_name=base.font_name,
+        font_size=base.font_size,
+        bold=base.bold,
+        italic=base.italic,
+        alignment=alignment,
+        rtl=rtl,
+        space_before=base.space_before,
+        space_after=base.space_after,
+        first_line_indent=base.first_line_indent,
+        left_indent=base.left_indent,
+        keep_with_next=base.keep_with_next,
+    )
+
+    if template is not None and template.formatting:
+        overrides = template.formatting.get(segment_type or "", {})
+        if overrides:
+            for key, value in overrides.items():
+                if hasattr(fmt, key):
+                    setattr(fmt, key, value)
+            fmt = SegmentFormatting(
+                font_name=fmt.font_name,
+                font_size=fmt.font_size,
+                bold=fmt.bold,
+                italic=fmt.italic,
+                alignment=fmt.alignment,
+                rtl=rtl,
+                space_before=fmt.space_before,
+                space_after=fmt.space_after,
+                first_line_indent=fmt.first_line_indent,
+                left_indent=fmt.left_indent,
+                keep_with_next=fmt.keep_with_next,
+            )
+
+    if template is None or not (template.formatting.get(segment_type or "", {}).get("font_name")):
+        if fmt.font_name == "Arial" and (language or "").lower() in ("fr", "en"):
+            fmt = SegmentFormatting(
+                font_name="Calibri",
+                font_size=fmt.font_size,
+                bold=fmt.bold,
+                italic=fmt.italic,
+                alignment=fmt.alignment,
+                rtl=fmt.rtl,
+                space_before=fmt.space_before,
+                space_after=fmt.space_after,
+                first_line_indent=fmt.first_line_indent,
+                left_indent=fmt.left_indent,
+                keep_with_next=fmt.keep_with_next,
+            )
+
+    return fmt

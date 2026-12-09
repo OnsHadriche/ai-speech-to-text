@@ -93,10 +93,21 @@ def generate_document(
         )
 
         # 6. Generate DOCX file
+        # Check for optional watermark
+        watermark_dir = settings.storage_dir / "watermarks"
+        watermark_path = None
+        if watermark_dir.exists():
+            watermarks = list(watermark_dir.glob("*"))
+            if watermarks:
+                watermark_path = watermarks[0]  # Use first watermark found
+
         generated_path = generate_docx(
             title=document_title,
             segments=generator_segments,
             output_path=output_path,
+            watermark_path=watermark_path,
+            template_id=document.document_type,
+            language=document.language,
         )
 
         # 7. Update document status

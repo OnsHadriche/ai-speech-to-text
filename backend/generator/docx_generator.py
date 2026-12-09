@@ -1,15 +1,114 @@
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
-from docx.shared import Pt
+from docx.shared import Pt, Emu
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 
 from generator.formatting_rules import (
     get_formatting_for_segment,
 )
+from templates.registry import get_template
+
+
+def _add_watermark(doc: Document, watermark_path: Path) -> None:
+    """
+    Add a watermark image to all sections of the document.
+
+    The watermark is added as a header picture with behind-text wrapping.
+    """
+    try:
+        from docx.shared import Inches, Emu
+        from docx.oxml.ns import qn
+    except ImportError:
+        return
+
+    for section in doc.sections:
+        # Create or get the header
+        header = section.header
+        if not header.paragraphs:
+            header.add_paragraph()
+        paragraph = header.paragraphs[0]
+        paragraph.alignment = WD_ALIGN_PARAGRAPH.CENTER
+
+        # Add the watermark image
+        run = paragraph.add_run()
+        # Add picture with behind-text wrapping
+        try:
+            run.add_picture(str(watermark_path), width=Emu(9144000), height=Emu(9144000))  # ~8 inches
+        except Exception:
+            # If image fails, skip watermark
+            return
+
+        # Set the picture to be behind text (watermark effect)
+        # This requires manipulating the XML directly
+        for drawing in run._element.findall(".//{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}inline"):
+            # Get the parent (anchor or inline)
+            parent = drawing.getparent()
+            if parent is not None and parent.tag.endswith("inline"):
+                # Convert inline to anchor for behind-text
+                anchor = OxmlElement("wp:anchor")
+                anchor.set(qn("wp:behindDoc"), "1")
+                anchor.set(qn("wp:allowOverlap"), "1")
+                anchor.set(qn("wp:locked"), "0")
+                anchor.set(qn("wp:layoutInCell"), "1")
+                anchor.set(qn("wp:relativeHeight"), "251658240")
+
+                # Copy all children from inline to anchor
+                for child in list(drawing):
+                    anchor.append(child)
+
+                # Replace inline with anchor
+                parent.insert(parent.index(drawing), anchor)
+                parent.remove(drawing)
+
+                # Add positioning
+                position_h = OxmlElement("wp:positionH")
+                position_h.set(qn("wp:relativeFrom"), "margin")
+                align = OxmlElement("wp:align")
+                align.set(qn("wp:val"), "center")
+                position_h.append(align)
+                anchor.insert(0, position_h)
+
+                position_v = OxmlElement("wp:positionV")
+                position_v.set(qn("wp:relativeFrom"), "margin")
+                align_v = OxmlElement("wp:align")
+                align_v.set(qn("wp:val"), "center")
+                position_v.append(align_v)
+                anchor.insert(1, position_v)
+
+                # Add extent
+                extent = OxmlElement("wp:extent")
+                extent.set(qn("wp:cx"), "9144000")
+                extent.set(qn("wp:cy"), "9144000")
+                anchor.append(extent)
+
+                # Add effect extent
+                effect_extent = OxmlElement("wp:effectExtent")
+                effect_extent.set(qn("wp:l"), "0")
+                effect_extent.set(qn("wp:t"), "0")
+                effect_extent.set(qn("wp:r"), "0")
+                effect_extent.set(qn("wp:b"), "0")
+                anchor.append(effect_extent)
+
+                # Add wrap none (behind text)
+                wrap_none = OxmlElement("wp:wrapNone")
+                anchor.append(wrap_none)
+
+                # Add docPr
+                doc_pr = OxmlElement("wp:docPr")
+                doc_pr.set(qn("wp:id"), "1")
+                doc_pr.set(qn("wp:name"), "Watermark")
+                anchor.append(doc_pr)
+
+                # Add cNvGraphicFramePr
+                c_nv = OxmlElement("wp:cNvGraphicFramePr")
+                graphic_frame_locks = OxmlElement("a:graphicFrameLocks")
+                graphic_frame_locks.set(qn("xmlns:a"), "http://schemas.openxmlformats.org/drawingml/2006/main")
+                c_nv.append(graphic_frame_locks)
+                anchor.append(c_nv)
 
 
 ALIGNMENT_MAP = {
@@ -102,6 +201,8 @@ def _configure_paragraph(
 def _add_segment(
     doc: Document,
     segment: dict[str, Any],
+    template_id: str | None = None,
+    language: str | None = None,
 ) -> None:
     """
     Add one classified segment to the DOCX.
@@ -118,7 +219,9 @@ def _add_segment(
     segment_type = segment.get("selected_type")
 
     formatting = get_formatting_for_segment(
-        segment_type
+        segment_type,
+        template_id=template_id,
+        language=language,
     )
 
     paragraph = doc.add_paragraph()
@@ -159,6 +262,9 @@ def generate_docx(
     title: str,
     segments: list[dict[str, Any]],
     output_path: str | Path,
+    watermark_path: Optional[Path] = None,
+    template_id: str | None = None,
+    language: str | None = None,
 ) -> Path:
     """
     Generate a deterministic editable DOCX document.
@@ -189,13 +295,34 @@ def generate_docx(
 
     doc = Document()
 
+    template = get_template(template_id) if template_id else None
+    rtl = (template.direction == "rtl") if template is not None else ((language or "ar").lower() == "ar")
+    default_font = "Arial"
+    if template is not None:
+        # infer default font from template formatting if present
+        for v in template.formatting.values():
+            if isinstance(v, dict) and v.get("font_name"):
+                default_font = v["font_name"]
+                break
+    if default_font == "Arial" and (language or "").lower() in ("fr", "en") and template is None:
+        default_font = "Calibri"
+
     # Configure document defaults.
     styles = doc.styles
 
     normal_style = styles["Normal"]
 
-    normal_style.font.name = "Arial"
+    normal_style.font.name = default_font
     normal_style.font.size = Pt(14)
+
+    # Page layout from template
+    from docx.shared import Cm
+    section = doc.sections[0]
+    layout = (template.page_layout if template is not None else {}) or {}
+    section.top_margin = Cm(layout.get("margin_top_cm", 2.5))
+    section.bottom_margin = Cm(layout.get("margin_bottom_cm", 2.5))
+    section.left_margin = Cm(layout.get("margin_left_cm", 2.5))
+    section.right_margin = Cm(layout.get("margin_right_cm", 2.5))
 
     # Document title.
     if title:
@@ -205,7 +332,8 @@ def generate_docx(
             WD_ALIGN_PARAGRAPH.CENTER
         )
 
-        _set_paragraph_rtl(title_paragraph)
+        if rtl:
+            _set_paragraph_rtl(title_paragraph)
 
         title_run = title_paragraph.add_run(title)
 
@@ -214,11 +342,12 @@ def generate_docx(
 
         _set_run_font(
             title_run,
-            "Arial",
+            default_font,
             24,
         )
 
-        _set_run_rtl(title_run)
+        if rtl:
+            _set_run_rtl(title_run)
 
     # Avoid duplicating the document title when the first segment
     # already contains the same title.
@@ -239,7 +368,13 @@ def generate_docx(
         _add_segment(
             doc,
             segment,
+            template_id=template_id,
+            language=language,
         )
+
+    # Add watermark if provided
+    if watermark_path and watermark_path.exists():
+        _add_watermark(doc, watermark_path)
 
     # Save the document.
     doc.save(output_path)
