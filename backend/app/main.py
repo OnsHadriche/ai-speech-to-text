@@ -7,7 +7,10 @@ from app.api.auth import router as auth_router
 from sqlalchemy import text
 
 from app.database import engine
+from contextlib import asynccontextmanager
 from app.core.config import settings
+from templates.seed import seed_builtin_templates
+from app.database import SessionLocal
 import logging
 
 logging.basicConfig(
@@ -18,8 +21,19 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    db = SessionLocal()
+    try:
+        seed_builtin_templates(db)
+    finally:
+        db.close()
+    yield
+
+
 app = FastAPI(
     title="AI Speech to Word API",
+    lifespan=lifespan,
     description="Multilingual Audio to Word Automation",
     version="0.1.0"
 )
