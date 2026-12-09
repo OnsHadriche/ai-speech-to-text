@@ -1,60 +1,63 @@
-
-import { useState } from "react";
 import { FileText, RotateCcw } from "lucide-react";
 
-import type { JobResponse } from "../../services/jobs";
-import useJobPolling from "../../hooks/useJobPolling";
+import type { JobResponse } from "../../../types/job";
+import { usePersistentState } from "../../../hooks/usePersistentState";
+import { transcriptKey } from "../../workflow/workflowStorage";
+import LoadingSpinner from "../../../components/ui/LoadingSpinner";
+import {
+  isJobCompleted,
+  isJobFailed,
+  isJobProcessing,
+} from "../../../constants/jobStatus";
+import { countWords } from "../../../utils/format";
+import useJobPolling from "../hooks/useJobPolling";
 
-import Button from "../ui/Button";
+import Alert from "../../../components/ui/Alert";
+import Button from "../../../components/ui/Button";
 import TranscriptionLoadingState from "./TranscriptionLoadingState";
-import TranscriptionError from "./TranscriptionError";
 import TranscriptionSummary from "./TranscriptionSummary";
 import TranscriptEditor from "./TranscriptEditor";
 import NextStepCard from "./NextStepCard";
 
 interface TranscriptionPanelProps {
-  job: JobResponse;
+  jobId: string;
+  /** The upload response, if available, so details show before polling. */
+  initialJob?: JobResponse | null;
   onStartNewDocument: () => void;
   onContinueToStructuring: (transcript: string) => void;
 }
 
+function TranscriptionErrorAlert({ message }: { message: string }) {
+  return (
+    <Alert title="Transcription failed" className="mt-4 gap-3 p-4">
+      {message}
+    </Alert>
+  );
+}
+
+/** Expects to be keyed by `jobId` so persisted edits match the job. */
 export default function TranscriptionPanel({
-  job,
+  jobId,
+  initialJob = null,
   onStartNewDocument,
   onContinueToStructuring,
 }: TranscriptionPanelProps) {
-  const {
-    job: currentJob,
-    error: pollingError,
-  } = useJobPolling({
-    jobId: job.id,
-    enabled: true,
-    interval: 2000,
-  });
+  const { job: currentJob, error: pollingError } = useJobPolling({ jobId });
+  const job = currentJob ?? initialJob;
 
-  const [transcriptEdit, setTranscriptEdit] = useState<{
-    jobId: JobResponse["id"];
-    text: string;
-  } | null>(null);
+  // The user's edits, persisted so they survive a reload.
+  const [transcriptEdit, setTranscriptEdit] = usePersistentState<
+    string | null
+  >(transcriptKey(jobId), null);
 
-  const transcriptText =
-    transcriptEdit?.jobId === job.id
-      ? transcriptEdit.text
-      : currentJob?.transcript_text ?? job.transcript_text ?? "";
+  const transcriptText = transcriptEdit ?? job?.transcript_text ?? "";
 
-  const wordCount = transcriptText
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean).length;
+  const wordCount = countWords(transcriptText);
 
-  const isWaiting = currentJob?.status === "audio_processed";
-  const isTranscribing = currentJob?.status === "transcribing";
-  const isProcessing = isWaiting || isTranscribing;
-  const isCompleted = currentJob?.status === "transcribed";
-
-  const isFailed =
-    currentJob?.status === "transcription_failed" ||
-    currentJob?.status === "failed_permanently";
+  const status = currentJob?.status;
+  const isProcessing = isJobProcessing(status);
+  const isCompleted = isJobCompleted(status);
+  const isFailed = isJobFailed(status);
 
   const errorMessage =
     currentJob?.error_message ??
@@ -96,13 +99,19 @@ export default function TranscriptionPanel({
           </div>
 
           <div className="min-w-0 flex-1">
-            <p className="truncate font-medium text-slate-900">
-              {job.original_name}
-            </p>
+            {job ? (
+              <>
+                <p className="truncate font-medium text-slate-900">
+                  {job.original_name}
+                </p>
 
-            <p className="text-sm text-slate-500">
-              Audio successfully uploaded
-            </p>
+                <p className="text-sm text-slate-500">
+                  Audio successfully uploaded
+                </p>
+              </>
+            ) : (
+              <LoadingSpinner size={16} text="Loading audio details..." />
+            )}
           </div>
         </div>
       </div>
@@ -112,11 +121,11 @@ export default function TranscriptionPanel({
 
       {/* Polling error */}
       {pollingError && !isCompleted && !isFailed && (
-        <TranscriptionError message={pollingError} />
+        <TranscriptionErrorAlert message={pollingError} />
       )}
 
       {/* Transcription error */}
-      {isFailed && <TranscriptionError message={errorMessage} />}
+      {isFailed && <TranscriptionErrorAlert message={errorMessage} />}
 
       {/* Completed state */}
       {isCompleted && currentJob && (
@@ -129,12 +138,7 @@ export default function TranscriptionPanel({
 
           <TranscriptEditor
             transcript={transcriptText}
-            onTranscriptChange={(text) =>
-              setTranscriptEdit({
-                jobId: job.id,
-                text,
-              })
-            }
+            onTranscriptChange={setTranscriptEdit}
             wordCount={wordCount}
           />
 
@@ -144,13 +148,13 @@ export default function TranscriptionPanel({
         </div>
       )}
 
-      {/* Status fallback */}
-      {!isProcessing && !isCompleted && !isFailed && !pollingError && (
+      {/* Status fallback (once the job is known) */}
+      {job && !isProcessing && !isCompleted && !isFailed && !pollingError && (
         <div className="rounded-xl border border-slate-200 bg-white p-5">
           <p className="text-sm text-slate-500">
             Current status:
             <span className="ml-2 font-medium text-slate-700">
-              {currentJob?.status ?? job.status}
+              {status ?? job.status}
             </span>
           </p>
         </div>
