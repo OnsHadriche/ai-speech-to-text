@@ -1,0 +1,25 @@
+{
+  "id": "math_chapter_summary",
+  "name": "Mathematics Chapter Summary",
+  "description": "Structured summary of a mathematics chapter: definitions, formulas, examples, exercises.",
+  "supported_languages": ["ar", "fr", "en"],
+  "supported_subjects": ["math"],
+  "direction": "ltr",
+  "structure": ["definitions", "formulas", "examples", "exercises"],
+  "segment_types": [
+    "title", "subtitle", "heading", "subheading", "paragraph",
+    "definition", "example", "question", "answer", "exercise_instruction", "list_item", "conclusion", "other"
+  ],
+  "formatting": {
+    "title": { "font_name": "Calibri", "font_size": 22, "bold": true, "alignment": "center", "space_before": 12, "space_after": 16 },
+    "heading": { "font_name": "Calibri", "font_size": 16, "bold": true, "alignment": "left", "space_before": 14, "space_after": 8 },
+    "definition": { "font_name": "Calibri", "font_size": 12, "bold": false, "alignment": "justify", "space_before": 6, "space_after": 10, "left_indent": 12 }
+  },
+  "page_layout": {
+    "margin_top_cm": 2.5, "margin_bottom_cm": 2.5,
+    "margin_left_cm": 2.5, "margin_right_cm": 2.5,
+    "page_size": "A4"
+  },
+  "ai_instructions": "This is a mathematics chapter summary template. Recognize mathematical formulas, equations, definitions, explanations, and examples. Organize them into a structured educational summary. Preserve formulas and symbols exactly as spoken/transcribed. Classify definitions as 'definition', worked examples as 'example', practice problems as 'question'.",
+  "watermark": null
+}

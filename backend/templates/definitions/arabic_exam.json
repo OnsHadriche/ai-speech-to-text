@@ -1,0 +1,24 @@
+{
+  "id": "arabic_exam",
+  "name": "Arabic Exam",
+  "description": "Arabic-language exam paper with instructions, questions and answers.",
+  "supported_languages": ["ar"],
+  "supported_subjects": ["arabic"],
+  "direction": "rtl",
+  "structure": ["instructions", "questions", "answers"],
+  "segment_types": [
+    "title", "subtitle", "heading", "subheading", "paragraph",
+    "question", "answer", "exercise_instruction", "list_item", "conclusion", "other"
+  ],
+  "formatting": {
+    "title": { "font_name": "Arial", "font_size": 24, "bold": true, "alignment": "center", "space_before": 12, "space_after": 20 },
+    "question": { "font_name": "Arial", "font_size": 14, "bold": true, "alignment": "right", "space_before": 8, "space_after": 6 }
+  },
+  "page_layout": {
+    "margin_top_cm": 2.0, "margin_bottom_cm": 2.0,
+    "margin_left_cm": 2.0, "margin_right_cm": 2.0,
+    "page_size": "A4"
+  },
+  "ai_instructions": "This is an Arabic exam template. Identify exam sections, general instructions, numbered questions, sub-questions, and answer spaces. Preserve the original Arabic text exactly. Use RTL layout. Classify questions as 'question', instructions as 'exercise_instruction', and answers as 'answer'.",
+  "watermark": null
+}
