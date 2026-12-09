@@ -1,5 +1,7 @@
 import { CheckCircle2, Languages } from "lucide-react";
 
+import { formatClock } from "../../../utils/format";
+
 interface TranscriptionSummaryProps {
   language: string | null;
   duration: number | null;
@@ -7,18 +9,13 @@ interface TranscriptionSummaryProps {
 }
 
 function formatDuration(seconds: number | null): string {
-  if (seconds === null) return "--:--";
-
-  const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = Math.floor(seconds % 60);
-
-  return `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
+  return seconds === null ? "--:--" : formatClock(seconds);
 }
 
 export default function TranscriptionSummary({
-    language,
-    duration,
-    wordCount,
+  language,
+  duration,
+  wordCount,
 }: TranscriptionSummaryProps) {
   return (
     <section className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5">
