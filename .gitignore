@@ -1,4 +1,9 @@
 .env
+# Python bytecode
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*.pyc
 # Audio and generated files
 /storage/audio/
 /storage/transcripts/
