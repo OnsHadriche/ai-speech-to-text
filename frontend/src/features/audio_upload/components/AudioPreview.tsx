@@ -1,9 +1,22 @@
 import { AudioLines } from "lucide-react";
 import { useRef, useState } from "react";
 
+import { formatClock } from "../../../utils/format";
+
 interface AudioPreviewProps {
   src: string;
 }
+
+// Decorative waveform bar heights (in %).
+const WAVEFORM = [
+  12, 18, 10, 22, 16, 28, 14, 24, 32, 20, 38, 26, 18, 30, 42, 24,
+  36, 48, 28, 40, 22, 34, 46, 30, 18, 36, 26, 42, 32, 20, 44, 28,
+  38, 24, 50, 34, 22, 40, 28, 46, 32, 18, 36, 24, 42, 30, 20, 38,
+  26, 44, 34, 22, 40, 28, 48, 32, 18, 36, 24, 42, 30, 20, 38, 26,
+  44, 34, 22, 40, 28, 46, 32, 18, 36, 24, 42, 30, 20, 38, 26,
+];
+
+const ARTWORK_BARS = [16, 24, 34, 20, 42, 28, 36, 18, 30];
 
 export function AudioPreview({ src }: AudioPreviewProps) {
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -11,52 +24,35 @@ export function AudioPreview({ src }: AudioPreviewProps) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
-
-  const waveform = [
-    12, 18, 10, 22, 16, 28, 14, 24, 32, 20, 38, 26, 18, 30, 42, 24,
-    36, 48, 28, 40, 22, 34, 46, 30, 18, 36, 26, 42, 32, 20, 44, 28,
-    38, 24, 50, 34, 22, 40, 28, 46, 32, 18, 36, 24, 42, 30, 20, 38,
-    26, 44, 34, 22, 40, 28, 48, 32, 18, 36, 24, 42, 30, 20, 38, 26,
-    44, 34, 22, 40, 28, 46, 32, 18, 36, 24, 42, 30, 20, 38, 26,
-  ];
   const [playbackError, setPlaybackError] = useState("");
-  const progress =
-    duration > 0 ? (currentTime / duration) * 100 : 0;
 
-  function formatTime(seconds: number): string {
-    if (!Number.isFinite(seconds)) return "0:00";
+  const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
 
-    const minutes = Math.floor(seconds / 60);
-    const remainingSeconds = Math.floor(seconds % 60);
-
-    return `${minutes}:${String(remainingSeconds).padStart(2, "0")}`;
-  }
-    async function togglePlayback() {
+  async function togglePlayback() {
     const audio = audioRef.current;
 
     if (!audio) {
-        setPlaybackError("Audio player is not initialized.");
-        return;
+      setPlaybackError("Audio player is not initialized.");
+      return;
     }
 
     setPlaybackError("");
 
     try {
-        if (audio.paused) {
+      if (audio.paused) {
         await audio.play();
-        } else {
+      } else {
         audio.pause();
-        }
+      }
     } catch (error) {
-        console.error("Playback failed:", error);
+      console.error("Playback failed:", error);
 
-        setPlaybackError(
-        "Unable to play this audio file. The audio format may not be supported by your browser.",
-        );
-
-        setIsPlaying(false);
+      setPlaybackError(
+        "Unable to play this audio file. The audio format may not be supported by your browser."
+      );
+      setIsPlaying(false);
     }
-}
+  }
 
   function handleSeek(value: number) {
     const audio = audioRef.current;
@@ -83,18 +79,23 @@ export function AudioPreview({ src }: AudioPreviewProps) {
         onLoadedMetadata={(event) => {
           setDuration(event.currentTarget.duration || 0);
           setCurrentTime(0);
-          setPlaybackError("")
+          setPlaybackError("");
         }}
         onTimeUpdate={(event) => {
           setCurrentTime(event.currentTarget.currentTime);
         }}
         onPlay={() => setIsPlaying(true)}
         onPause={() => setIsPlaying(false)}
-        onEnded={() => {setIsPlaying(false); setCurrentTime(0)}}
-        onError={(event)=>{
-            console.log("Audio loading error",event.currentTarget.error)
-            setPlaybackError("This audio file could not be loaded or is not supported by your browser.")
-            setIsPlaying(false)
+        onEnded={() => {
+          setIsPlaying(false);
+          setCurrentTime(0);
+        }}
+        onError={(event) => {
+          console.error("Audio loading error", event.currentTarget.error);
+          setPlaybackError(
+            "This audio file could not be loaded or is not supported by your browser."
+          );
+          setIsPlaying(false);
         }}
       />
 
@@ -124,7 +125,7 @@ export function AudioPreview({ src }: AudioPreviewProps) {
             <div className="absolute inset-0 bg-gradient-to-tr from-white/10 to-transparent" />
 
             <div className="relative flex h-12 items-center justify-center gap-1">
-              {[16, 24, 34, 20, 42, 28, 36, 18, 30].map(
+              {ARTWORK_BARS.map(
                 (height, index) => (
                   <div
                     key={index}
@@ -161,9 +162,9 @@ export function AudioPreview({ src }: AudioPreviewProps) {
             </p>
 
             <div className="mt-2 flex items-center gap-2 text-xs text-slate-400">
-              <span>{formatTime(currentTime)}</span>
+              <span>{formatClock(currentTime)}</span>
               <span>•</span>
-              <span>{formatTime(duration)}</span>
+              <span>{formatClock(duration)}</span>
             </div>
           </div>
 
@@ -193,9 +194,9 @@ export function AudioPreview({ src }: AudioPreviewProps) {
 
         {/* Waveform */}
         <div className="mt-5 flex h-12 items-center gap-[3px] overflow-hidden">
-          {waveform.map((height, index) => {
+          {WAVEFORM.map((height, index) => {
             const isActive =
-              (index / waveform.length) * 100 <= progress;
+              (index / WAVEFORM.length) * 100 <= progress;
 
             return (
               <div
@@ -229,6 +230,13 @@ export function AudioPreview({ src }: AudioPreviewProps) {
           }}
         />
 
+        {/* Playback error */}
+        {playbackError && (
+          <p role="alert" className="mt-2 text-xs text-red-600">
+            {playbackError}
+          </p>
+        )}
+
         {/* Footer */}
         <div className="mt-3 flex items-center justify-between">
           <span className="text-xs text-slate-400">
@@ -236,7 +244,7 @@ export function AudioPreview({ src }: AudioPreviewProps) {
           </span>
 
           <span className="text-xs font-medium text-violet-600">
-            {formatTime(currentTime)} / {formatTime(duration)}
+            {formatClock(currentTime)} / {formatClock(duration)}
           </span>
         </div>
       </div>
