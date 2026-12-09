@@ -28,7 +28,8 @@ from app.services.transcription_recovery import (
     recover_stale_transcriptions,
     find_pending_audio_jobs,
 )
-from app.core.security import verify_recovery_api_key
+from app.core.security import get_current_user, verify_recovery_api_key
+from app.models.user import User
 
 
 
@@ -79,6 +80,7 @@ async def notify_n8n_audio_processed(
 def get_job(
     job_id: str,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     job = db.query(Job).filter(Job.id == job_id).first()
 
@@ -99,6 +101,7 @@ async def upload_audio(
     file: UploadFile = File(...),
     source_type: Literal["upload", "microphone"] = Form(...),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """Upload an audio file, process it, and create a job record in the database."""
     # 1. Validate filename
@@ -229,6 +232,7 @@ async def upload_audio(
 def transcribe_audio(
     job_id: str,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     # 1. Retrieve job
     job = db.query(Job).filter(Job.id == job_id).first()
@@ -422,6 +426,7 @@ def mark_transcription_failed(
     job_id: str,
     payload: TranscriptionFailureRequest,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     job = db.query(Job).filter(Job.id == job_id).first()
 
@@ -452,6 +457,7 @@ def mark_transcription_failed(
 @router.post("/maintenance/recover-stale-transcriptions", dependencies=[Depends(verify_recovery_api_key)])
 def recover_stale_transcriptions_endpoint(
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     try:
         result = recover_stale_transcriptions(db)
@@ -481,6 +487,7 @@ def recover_stale_transcriptions_endpoint(
 )
 def recover_pending_audio_endpoint(
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     try:
         result = find_pending_audio_jobs(db)
