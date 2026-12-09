@@ -3,5 +3,6 @@ from .document import Document
 from .document_segment import DocumentSegment
 from .document_revision import DocumentRevision
 from .document_batch import DocumentBatch
+from .user import User
 
-__all__ = ["Job", "Document", "DocumentSegment", "DocumentRevision", "DocumentBatch"]
+__all__ = ["Job", "Document", "DocumentSegment", "DocumentRevision", "DocumentBatch", "User"]
