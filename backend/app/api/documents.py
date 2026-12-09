@@ -5,6 +5,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.core.security import get_current_user
+from app.models.user import User
 from app.models.document import Document
 from app.schemas.document import DocumentCreate, DocumentResponse
 from app.services.document_service import create_document_from_job
@@ -39,6 +41,7 @@ router = APIRouter(
 def create_document(
     payload: DocumentCreate,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Create an educational document from an existing transcription job.
@@ -83,6 +86,7 @@ def list_documents(
     skip: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Retrieve educational documents with pagination.
@@ -107,6 +111,7 @@ def list_documents(
 def get_document(
     document_id: str,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Retrieve one educational document by its ID.
@@ -129,6 +134,7 @@ def analyze_document_endpoint(
     document_id: str,
     batch_size: int = Query(default=4, ge=3, le=5),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     try:
         result = analyze_document(
@@ -185,6 +191,7 @@ def analyze_document_endpoint(
 def get_next_classification_batch(
     document_id: str,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     try:
         # 1. Retrieve the next batch from PostgreSQL
@@ -307,6 +314,7 @@ def submit_classification_batch(
     batch_id: str,
     payload: BatchSubmissionRequest,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     """
     Submit user classifications for every segment in a batch.
@@ -472,6 +480,7 @@ def submit_classification_batch(
 def finalize_document_endpoint(
     document_id: str,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     try:
         document = finalize_document(
@@ -511,6 +520,7 @@ def finalize_document_endpoint(
 def generate_document_endpoint(
     document_id: str,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     try:
         result = generate_document(
@@ -551,6 +561,7 @@ def generate_document_endpoint(
 def download_document_endpoint(
     document_id: str,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     document = db.query(Document).filter(
         Document.id == document_id
