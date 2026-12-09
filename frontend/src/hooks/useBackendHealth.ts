@@ -1,25 +1,22 @@
 import { useEffect, useState } from "react";
+import { checkHealth } from "../services/health";
 
-const API_URL =
-  import.meta.env.VITE_API_URL ?? "http://localhost:8000";
-
-export function useBackendHealth() {
+/** `null` while checking, then `true`/`false`. */
+export function useBackendHealth(): boolean | null {
   const [isBackendOnline, setIsBackendOnline] = useState<boolean | null>(
     null
   );
 
   useEffect(() => {
-    const checkBackendHealth = async () => {
-      try {
-        const response = await fetch(`${API_URL}/api/health`);
+    let isActive = true;
 
-        setIsBackendOnline(response.ok);
-      } catch {
-        setIsBackendOnline(false);
-      }
+    checkHealth().then((isOnline) => {
+      if (isActive) setIsBackendOnline(isOnline);
+    });
+
+    return () => {
+      isActive = false;
     };
-
-    checkBackendHealth();
   }, []);
 
   return isBackendOnline;
