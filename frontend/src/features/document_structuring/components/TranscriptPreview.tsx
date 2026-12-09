@@ -1,3 +1,5 @@
+import { countWords } from "../../../utils/format";
+
 interface TranscriptPreviewProps {
   transcript: string;
 }
@@ -5,10 +7,7 @@ interface TranscriptPreviewProps {
 function TranscriptPreview({
   transcript,
 }: TranscriptPreviewProps) {
-  const wordCount = transcript
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean).length;
+  const wordCount = countWords(transcript);
 
   return (
     <div className="rounded-xl border border-slate-200 bg-white p-4">
